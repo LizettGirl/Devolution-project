@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public class PeaProjectile : MonoBehaviour
+public class StapleProjectile : MonoBehaviour
 {
     public float speed = 8f;
     public int damage = 1;
@@ -16,6 +16,7 @@ public class PeaProjectile : MonoBehaviour
 
     void Update()
     {
+        if (Time.timeScale == 0) return;
         if (target == null ||
             !target.gameObject.activeInHierarchy ||
             !target.enabled)
