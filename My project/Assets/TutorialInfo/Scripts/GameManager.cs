@@ -1,465 +1,371 @@
-using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
+/// <summary>Координирует выбор уровня, волны, установку защитников и состояние матча. Находится на объекте GameManager в SampleScene.</summary>
 public class GameManager : MonoBehaviour
 {
-    [Header("Objects")]
     public GridPlane grid;
-    public GameObject hero;
+    public GameObject hero, enemy, shooterPrefab;
     public CameraFollow cameraFollow;
-    public GameObject enemy;
+    [Header("Overview")]
+    [Range(20,55)] public float overviewPitch = 40;
 
-    [Header("Shooter")]
-    public GameObject shooterPrefab;
-    public float shooterSpawnHeight = 0.5f;
+    [Header("Card icons / UI Toolkit")]
+    public Sprite coffeeIcon, staplerIcon, lunchIcon, packIcon;
 
-    [Header("Enemy Spawn")]
-    public float enemySpawnHeight = 1f;
+    [System.Serializable]
+    public class SpawnPoint
+    {
+        public EnemyAI.Kind kind;
+        [Range(1,5)] public int lane = 1;
+        [Min(0), Tooltip("Секунды до появления этого врага")] public float delay = 5;
+    }
 
-    [Header("Hero Respawn")]
-    public float respawnCooldown = 5f;
+    [System.Serializable]
+    public class Wave
+    {
+        public SpawnPoint[] enemies;
+    }
 
-    [Header("Camera Overview")]
-    public Vector3 overviewPosition = new Vector3(0f, 12f, -12f);
-    public Vector3 overviewRotation = new Vector3(20f, 0f, 0f);
+    [System.Serializable]
+    public class Level
+    {
+        public Wave[] waves;
+    }
 
-    [Header("Hero Placement")]
-    public float spawnHeight = 0.5f;
+    [Header("Уровни и волны")]
+    public Level[] levels;
+    [Min(0)] public float preparation = 8, intermission = 10;
+    // При перезагрузке сцены передаём только номер следующего уровня.
+    public const int MainMenu = -1;
+    public const int LevelMenu = -2;
+    static int nextLevel = MainMenu;
+    public int level { get; private set; }
+    public bool inMenu { get; private set; } = true;
+    public bool won => ended && integrity > 0;
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetLevel() => nextLevel = MainMenu;
 
-    private bool heroPlacementMode = false;
-    private bool shooterPlacementMode = false;
-
-    private bool heroPlaced = false;
-    private bool waitingForRespawn = false;
-    private bool canRespawn = false;
-
-    private float respawnReadyTime;
-
-    private List<GameObject> placedShooters =
-        new List<GameObject>();
+    public Wave[] waves => levels[level].waves;
+    SpawnPoint[] current => waves[wave].enemies;
+    public static readonly string[] unitNames = {"Кофе","Степлер","Обед","Перекур"};
+    [Header("Кофе, Степлер, Обед, Перекур")]
+    [Min(0)] public int[] price = {50,75,50,100};
+    [Min(.1f)] public float[] cooldown = {7,5,15,20};
+    [Header("Кофе")]
+    [Min(1)] public int coffeeIncome = 25;
+    [Min(.1f)] public float coffeeInterval = 10;
+    public readonly float[] ready = new float[4];
+    [Min(1)] public int[] hp = {30,50,200,30};
+    GameObject[,] cells;
+    readonly List<GameObject> enemies = new();
+    public int motivation {get; private set;} = 150;
+    public int integrity {get; private set;} = 3;
+    public int wave {get; private set;}
+    public int selected {get; private set;} = -1;
+    public bool controlling {get; private set;}
+    public bool paused {get; private set;}
+    public bool ended {get; private set;}
+    public float nextSpawn {get; private set;}
+    public int remaining => enemies.Count + current.Length - index;
+    public bool Waiting => index == 0 && nextSpawn > Time.time;
+    int index;
+    DeploymentHud hud;
+    Camera view;
+    OfficeDesk desk;
+    GameObject highlight;
+    Renderer tile;
+    [Header("Модели союзников, затем Отчёт, Долги, Дедлайн и ПК")]
+    public GameObject[] models = new GameObject[8];
 
     void Awake()
     {
-        SpawnEnemy();
+        Time.timeScale = 1;
+        foreach (var obj in new[]{hero, enemy, shooterPrefab})
+        {
+            obj.SetActive(false);
+            if (obj.TryGetComponent(out Rigidbody body)) body.isKinematic = true;
+            foreach (var col in obj.GetComponentsInChildren<Collider>()) col.enabled = false;
+        }
+        grid.lineColor = new Color(.46f,.48f,.51f);
+        grid.lineWidth = .018f;
+        view = Camera.main;
+        view.clearFlags = CameraClearFlags.SolidColor;
+        view.backgroundColor = new Color(.24f,.27f,.32f);
+        view.transform.localPosition = Vector3.zero;
+        view.transform.localRotation = Quaternion.identity;
+        cells = new GameObject[grid.columns,grid.rows];
+        desk = new OfficeDesk(grid,models);
+        highlight = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        highlight.name = "Подсветка клетки";
+        highlight.GetComponent<Collider>().enabled = false;
+        highlight.transform.localScale = new Vector3(.94f,.02f,.94f);
+        tile = highlight.GetComponent<Renderer>();
+        tile.sharedMaterial = desk.green;
+        highlight.SetActive(false);
+        desk.Model(hero,3);
+        hero.GetComponent<PlayerMovement>().grid = grid;
     }
-
     void Start()
     {
-        if (hero != null)
-            hero.SetActive(false);
-
-        cameraFollow.FollowTarget(null);
-
-        cameraFollow.transform.SetPositionAndRotation(
-            overviewPosition,
-            Quaternion.Euler(overviewRotation)
-        );
-
-        Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = true;
+        hud = new DeploymentHud(transform, new[]{coffeeIcon, staplerIcon, lunchIcon, packIcon});
+        ExitControl();
+        if (nextLevel == LevelMenu) hud.OpenLevels();
+        if (nextLevel >= 0) Play(nextLevel);
+        nextLevel = MainMenu;
     }
 
-    void SpawnEnemy()
+    /// <summary>Запускает уровень из меню.</summary>
+    /// <param name="number">Индекс уровня от нуля.</param>
+    /// <remarks>Неверный индекс, отсутствие волн или повторный запуск вне меню дают ранний выход. При успехе сохраняет уровень, закрывает меню и планирует первую волну. Нужны заполненные массивы уровней и волн.</remarks>
+    public void Play(int number)
     {
-        if (grid == null || enemy == null)
-        {
-            Debug.LogError(
-                "GameManager: назначь Grid и Enemy в Inspector!"
-            );
-            return;
-        }
-
-        int randomRow = Random.Range(0, grid.rows);
-
-        Vector3 spawnPosition = grid.GetCellCenter(
-            grid.columns - 1,
-            randomRow
-        );
-
-        spawnPosition.y += enemySpawnHeight;
-
-        enemy.transform.position = spawnPosition;
-        enemy.SetActive(true);
+        if (!inMenu || number < 0 || number >= levels.Length || levels[number].waves.Length == 0) return;
+        inMenu = false;
+        level = number;
+        BeginWave(preparation);
     }
+    void OnDestroy()
+    {
+        hud?.Dispose();
+        desk?.Dispose();
+        Time.timeScale = 1;
+    }
+    /// <summary>Прибавляет сумму к мотивации.</summary>
+    /// <param name="amount">Количество единиц мотивации.</param>
+    /// <remarks>Вызывают Кофе и обработчик гибели врага. Проверки знака и паузы внутри нет. Отрицательная сумма уменьшит баланс.</remarks>
+    public void AddIncome(int amount) => motivation += amount;
 
     void Update()
     {
-        // Проверяем смерть героя
-        if (heroPlaced && hero != null && !hero.activeSelf)
+        if (inMenu || ended || paused) return;
+        for (int i=enemies.Count-1;i>=0;i--)
+            if (!enemies[i] || !enemies[i].activeSelf) enemies.RemoveAt(i);
+
+        if (index < current.Length)
         {
-            heroPlaced = false;
-            heroPlacementMode = false;
-            waitingForRespawn = true;
-
-            respawnReadyTime = Time.time + respawnCooldown;
-
-            ReturnCameraToOverview();
-
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-
-            Debug.Log(
-                "Герой погиб! Повторный спавн через "
-                + respawnCooldown + " секунд."
-            );
+            if (Time.time < nextSpawn) return;
+            var point = current[index++];
+            Spawn(point.lane-1,point.kind);
+            if (index < current.Length) nextSpawn = Time.time + current[index].delay;
         }
-
-        // Проверяем окончание перезарядки героя
-        if (waitingForRespawn &&
-            Time.time >= respawnReadyTime)
+        else if (enemies.Count == 0)
         {
-            waitingForRespawn = false;
-            canRespawn = true;
-
-            Debug.Log(
-                "Герой снова доступен! Нажми 1."
-            );
-        }
-
-        // Клавиша 2 доступна независимо от состояния героя
-        if (Input.GetKeyDown(KeyCode.Alpha2))
-        {
-            shooterPlacementMode = true;
-            heroPlacementMode = false;
-
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-
-            Debug.Log("Выбери клетку для стрелка!");
-        }
-
-        // Размещение стрелка
-        if (shooterPlacementMode &&
-            Input.GetMouseButtonDown(0))
-        {
-            PlaceShooter();
-            return;
-        }
-
-        // Если герой жив, обрабатываем его управление
-        if (heroPlaced)
-        {
-            if (Input.GetKeyDown(KeyCode.R))
-            {
-                Debug.Log("Герой добровольно покинул поле.");
-                hero.SetActive(false);
-                return;
-            }
-
-            if (Input.GetKeyDown(KeyCode.Escape))
-            {
-                Cursor.lockState = CursorLockMode.None;
-                Cursor.visible = true;
-            }
-
-            // Обычный клик блокирует курсор,
-            // только если мы не выбираем клетку
-            if (!heroPlacementMode &&
-                Input.GetMouseButtonDown(0))
-            {
-                Cursor.lockState = CursorLockMode.Locked;
-                Cursor.visible = false;
-            }
-
-            // Пока герой жив, клавиша 1 не нужна.
-            return;
-        }
-
-        // Выбор клетки для героя
-        if (Input.GetKeyDown(KeyCode.Alpha1))
-        {
-            if (!waitingForRespawn)
-            {
-                heroPlacementMode = true;
-                shooterPlacementMode = false;
-
-                Cursor.lockState = CursorLockMode.None;
-                Cursor.visible = true;
-
-                Debug.Log("Выбери клетку для героя!");
-            }
+            // Все враги волны уничтожены или дошли до ПК.
+            if (wave + 1 == waves.Length) Finish();
             else
             {
-                Debug.Log("Герой пока восстанавливается!");
+                wave++;
+                BeginWave(intermission);
             }
-        }
-
-        if (heroPlacementMode &&
-            Input.GetMouseButtonDown(0))
-        {
-            PlaceHero();
         }
     }
 
-    bool TryGetClickedCell(
-        out int column,
-        out int row
-    )
+    void BeginWave(float wait)
     {
-        column = -1;
-        row = -1;
-
-        if (Camera.main == null || grid == null)
-            return false;
-
-        Ray ray = Camera.main.ScreenPointToRay(
-            Input.mousePosition
-        );
-
-        RaycastHit[] hits = Physics.RaycastAll(ray);
-
-        System.Array.Sort(
-            hits,
-            (a, b) => a.distance.CompareTo(b.distance)
-        );
-
-        foreach (RaycastHit hit in hits)
-        {
-            if (hit.collider.gameObject == grid.gameObject)
-            {
-                return grid.TryGetCell(
-                    hit.point,
-                    out column,
-                    out row
-                );
-            }
-        }
-
-        Debug.Log("Клик не попал в сетку.");
-        return false;
+        index = 0;
+        nextSpawn = Time.time + wait;
+        if (current.Length > 0) nextSpawn += current[0].delay;
     }
 
-    bool IsCellOccupied(int column, int row)
+    void Spawn(int lane, EnemyAI.Kind kind)
     {
-        // Проверяем героя
-        if (heroPlaced && hero != null && hero.activeSelf)
-        {
-            if (grid.TryGetCell(
-                hero.transform.position,
-                out int heroColumn,
-                out int heroRow))
-            {
-                if (heroColumn == column && heroRow == row)
-                    return true;
-            }
-        }
+        var obj = Instantiate(enemy, grid.GetCellCenter(grid.columns,lane) + Vector3.up*.29f, Quaternion.identity);
+        obj.name = kind.ToString();
+        desk.Model(obj,4 + (int)kind);
+        obj.GetComponent<EnemyAI>().Setup(this,kind,lane);
+        enemies.Add(obj);
+        obj.SetActive(true);
+    }
+    /// <summary>Снимает одно очко прочности ПК при прорыве.</summary>
+    /// <remarks>Вызывать один раз после удаления прорвавшегося врага с поля. В меню, на паузе и после конца игры ничего не меняет. При нуле завершает матч.</remarks>
+    public void Breach()
+    {
+        if (!inMenu && !paused && !ended && --integrity == 0) Finish();
+    }
+    void Finish()
+    {
+        ended = true;
+        ExitControl();
+        Time.timeScale = 0;
+    }
+    /// <summary>Повторно загружает текущий уровень.</summary>
+    /// <remarks>Вызывать после поражения. Передаёт текущий индекс в Reload. Состояние объектов сцены создаётся заново.</remarks>
+    public void Replay() => Reload(level);
 
-        // Проверяем уже установленных стрелков
-        for (int i = placedShooters.Count - 1; i >= 0; i--)
-        {
-            GameObject shooter = placedShooters[i];
-
-            if (shooter == null)
-            {
-                placedShooters.RemoveAt(i);
-                continue;
-            }
-
-            if (grid.TryGetCell(
-                shooter.transform.position,
-                out int shooterColumn,
-                out int shooterRow))
-            {
-                if (shooterColumn == column &&
-                    shooterRow == row)
-                    return true;
-            }
-        }
-
-        return false;
+    /// <summary>Запоминает назначение и заново загружает активную сцену.</summary>
+    /// <param name="number">Индекс уровня, MainMenu (−1) или LevelMenu (−2).</param>
+    /// <remarks>Освобождает курсор и восстанавливает ход времени. Сцена должна быть включена в сборку. При неверном положительном индексе Play оставит меню открытым.</remarks>
+    public void Reload(int number)
+    {
+        nextLevel = number;
+        Cursor.lockState = CursorLockMode.None;
+        Cursor.visible = true;
+        Time.timeScale = 1;
+        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+    }
+    void LateUpdate()
+    {
+        if (!controlling && !paused && !ended) FrameGrid();
+        HandleInput();
+        hud.Refresh(this);
+    }
+    /// <summary>Переключает паузу, масштаб времени и режим курсора.</summary>
+    /// <remarks>Вызывать только в текущем матче. Метод сам не проверяет меню и конец игры. Повторный вызов снимает паузу.</remarks>
+    public void TogglePause()
+    {
+        paused = !paused;
+        Time.timeScale = paused ? 0 : 1;
+        CursorMode();
     }
 
-    void PlaceHero()
+    void HandleInput()
     {
-        if (hero == null || cameraFollow == null)
-            return;
-
-        if (!TryGetClickedCell(out int column, out int row))
-            return;
-
-        if (IsCellOccupied(column, row))
+        highlight.SetActive(false);
+        bool click = Input.GetMouseButtonDown(0);
+        bool escape = Input.GetKeyDown(KeyCode.Escape);
+        if (inMenu || ended || paused)
         {
-            Debug.Log("Эта клетка уже занята!");
+            hud.MenuInput(this,click,escape);
             return;
         }
-
-        Vector3 spawnPosition =
-            grid.GetCellCenter(column, row)
-            + Vector3.up * spawnHeight;
-
-        hero.SetActive(false);
-        hero.transform.SetParent(null);
-        hero.transform.position = spawnPosition;
-
-        Rigidbody heroRb = hero.GetComponent<Rigidbody>();
-
-        if (heroRb != null)
+        if (controlling && !hero.activeSelf)
         {
-            heroRb.position = spawnPosition;
-            heroRb.linearVelocity = Vector3.zero;
-            heroRb.angularVelocity = Vector3.zero;
+            ExitControl();
+            return;
         }
-
-        hero.SetActive(true);
-        Physics.SyncTransforms();
-
-        heroPlaced = true;
-        canRespawn = false;
-        heroPlacementMode = false;
-
-        cameraFollow.FollowTarget(hero.transform);
-
-        Cursor.lockState = CursorLockMode.Locked;
-        Cursor.visible = false;
-
-        Debug.Log(
-            $"Герой установлен в клетку [{column}, {row}]."
-        );
-
-        StartCoroutine(CheckHeroPosition());
+        if (escape)
+        {
+            TogglePause();
+            return;
+        }
+        if (controlling)
+        {
+            if (Input.GetKeyDown(KeyCode.R)) ExitControl();
+            else if (click) CursorMode();
+            return;
+        }
+        if (Input.GetMouseButtonDown(1)) { selected = -1; return; }
+        for (int i=0;i<4;i++)
+            if (Input.GetKeyDown((KeyCode)((int)KeyCode.Alpha1+i))) { SelectCard(i); return; }
+        if (hud.Hit(out int card))
+        {
+            if (click && card >= 0) SelectCard(card);
+            return;
+        }
+        if (selected < 0) return;
+        Ray ray = view.ScreenPointToRay(Input.mousePosition);
+        if (!grid.GetComponent<Collider>().Raycast(ray,out var hit,100) ||
+            !grid.TryGetCell(hit.point,out int x,out int y)) return;
+        highlight.transform.position = grid.GetCellCenter(x,y) + Vector3.up*.016f;
+        tile.sharedMaterial = CanPlace(x,y) ? desk.green : desk.red;
+        highlight.SetActive(true);
+        if (click) TryPlace(x,y);
+    }
+    /// <summary>Проверяет доступность карточки без изменения игры.</summary>
+    /// <param name="i">Индекс карточки от 0 до 3. Степлер имеет индекс 1.</param>
+    /// <returns>true при корректном индексе, активной стратегии, достаточном балансе и истёкшей перезарядке. Иначе false.</returns>
+    /// <remarks>Клетка здесь не проверяется. Массивы цен и таймеров должны содержать четыре элемента.</remarks>
+    public bool Available(int i) => i>=0 && i<4 && !inMenu && !controlling && !ended && !paused &&
+        motivation >= price[i] && Time.time >= ready[i];
+    /// <summary>Выбирает доступную карточку или снимает повторный выбор.</summary>
+    /// <param name="i">Индекс карточки от 0 до 3. Степлер имеет индекс 1.</param>
+    /// <remarks>Недоступная другая карточка сохраняет старый выбор. Индекс −1 означает отсутствие выбора. Перед установкой проверьте selected.</remarks>
+    public void SelectCard(int i)
+    {
+        if (selected == i) selected = -1;
+        else if (Available(i)) selected = i;
+    }
+    bool CanPlace(int x,int y)
+    {
+        if (!Available(selected) || x<0 || x>=grid.columns || y<0 || y>=grid.rows) return false;
+        // После смерти объект отключается и клетка сразу свободна.
+        if (cells[x,y] && cells[x,y].activeSelf) return false;
+        var center = grid.GetCellCenter(x,y);
+        foreach (var foe in enemies)
+            if (foe && foe.activeSelf && foe.GetComponent<UnitHealth>().Lane == y &&
+                Mathf.Abs(foe.transform.position.x-center.x) < .55f) return false;
+        return true;
     }
 
-    void PlaceShooter()
+    /// <summary>Проверяет клетку и размещает выбранного защитника.</summary>
+    /// <param name="x">Столбец от 0 до 9.</param>
+    /// <param name="y">Строка от 0 до 4, в мире соответствует оси Z.</param>
+    /// <remarks>Вызывать после Awake при выбранной карточке. При отказе сохраняет выбор и баланс. При успехе активирует объект, списывает цену и сбрасывает выбор. Перекур запускает ручной режим, остальные занимают клетку и начинают перезарядку. Нужны ссылки на шаблоны с компонентами UnitHealth и Stapler для стационарных юнитов.</remarks>
+    public void TryPlace(int x,int y)
     {
-        if (shooterPrefab == null || grid == null)
-        {
-            Debug.LogError(
-                "GameManager: назначь Shooter Prefab и Grid!"
-            );
-            return;
-        }
-
-        if (!TryGetClickedCell(out int column, out int row))
-            return;
-
-        if (IsCellOccupied(column, row))
-        {
-            Debug.Log("Эта клетка уже занята!");
-            return;
-        }
-
-        Vector3 spawnPosition =
-            grid.GetCellCenter(column, row)
-            + Vector3.up * shooterSpawnHeight;
-
-        GameObject newShooter = Instantiate(
-            shooterPrefab,
-            spawnPosition,
-            Quaternion.identity
-        );
-
-        placedShooters.Add(newShooter);
-
-        PeaShooter shooterScript =
-            newShooter.GetComponent<PeaShooter>();
-
-        if (shooterScript != null)
-            shooterScript.grid = grid;
-
-        shooterPlacementMode = false;
-
-        // Если герой жив, возвращаем управление камерой
-        if (heroPlaced)
-        {
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
-        }
+        if (!CanPlace(x,y)) return;
+        highlight.SetActive(false);
+        int i = selected;
+        var obj = i==3 ? hero : Instantiate(shooterPrefab);
+        obj.transform.position = grid.GetCellCenter(x,y) + Vector3.up*.24f;
+        obj.name = unitNames[i];
+        obj.GetComponent<UnitHealth>().Setup(hp[i],y);
+        if (i==3) EnterControl();
         else
         {
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
+            desk.Model(obj,i);
+            obj.GetComponent<Stapler>().enabled = i==1;
+            if (i==0) obj.AddComponent<Coffee>().match = this;
+            cells[x,y] = obj;
         }
-
-        Debug.Log(
-            $"Стрелок установлен в клетку [{column}, {row}]."
-        );
+        obj.SetActive(true);
+        motivation -= price[i];
+        if (i != 3) ready[i] = Time.time + cooldown[i];
+        selected = -1;
     }
-
-    void ReturnCameraToOverview()
+    void EnterControl()
     {
+        controlling = true;
+        view.orthographic = false;
+        view.fieldOfView = 54;
+        cameraFollow.distance = 3;
+        cameraFollow.transform.rotation = Quaternion.Euler(15,90,0);
+        cameraFollow.FollowTarget(hero.transform);
+        CursorMode();
+    }
+    /// <summary>Отключает героя и возвращает обзор поля.</summary>
+    /// <remarks>Сбрасывает выбор и цель камеры. Только при активном управлении назначает время готовности Перекура. Вызов вне ручного режима тоже снимает выбор.</remarks>
+    public void ExitControl()
+    {
+        if (controlling) ready[3] = Time.time + cooldown[3];
+        hero.SetActive(false);
+        controlling = false;
+        selected = -1;
         cameraFollow.FollowTarget(null);
-
-        cameraFollow.transform.SetPositionAndRotation(
-            overviewPosition,
-            Quaternion.Euler(overviewRotation)
-        );
+        CursorMode();
+        FrameGrid();
     }
-
-    IEnumerator CheckHeroPosition()
+    void FrameGrid()
     {
-        yield return new WaitForSeconds(0.5f);
-
-        if (hero != null)
+        view.orthographic = false;
+        view.fieldOfView = 36;
+        var rotation = Quaternion.Euler(overviewPitch, 0f, 0f);
+        var inverse = Quaternion.Inverse(rotation);
+        float slope = Mathf.Tan(view.fieldOfView * Mathf.Deg2Rad * .5f);
+        float horizontal = slope * view.aspect * .91f;
+        // Верхняя треть экрана занята панелью. По бокам оставляем место для ПК и входа врагов.
+        float distance = 0, bottom = float.NegativeInfinity, top = float.NegativeInfinity;
+        for (int i=0;i<8;i++)
         {
-            Debug.Log(
-                "Позиция героя через 0.5 секунды: "
-                + hero.transform.position
-            );
+            var p = inverse * new Vector3(
+                ((i&1)==0 ? -.5f : .5f) * (grid.columns * grid.cellSize + 2.9f),
+                (i&2)==0 ? 0 : 1.25f,
+                ((i&4)==0 ? -.5f : .5f) * grid.rows * grid.cellSize);
+            distance = Mathf.Max(distance, Mathf.Abs(p.x)/horizontal - p.z);
+            bottom = Mathf.Max(bottom, -p.y - .90f*slope*p.z);
+            top = Mathf.Max(top, p.y - .34f*slope*p.z);
         }
+        distance = Mathf.Max(distance,(bottom+top)/(1.24f*slope));
+        float offset = (top-bottom+.56f*slope*distance)*.5f;
+        var position = grid.transform.position + rotation * new Vector3(0,offset,-distance);
+        cameraFollow.transform.SetPositionAndRotation(position,rotation);
     }
-
-    void OnGUI()
+    void CursorMode()
     {
-        GUIStyle style = new GUIStyle(GUI.skin.label);
-
-        style.fontSize = 28;
-        style.fontStyle = FontStyle.Bold;
-        style.alignment = TextAnchor.MiddleCenter;
-        style.normal.textColor = Color.white;
-
-        GUIStyle shadow = new GUIStyle(style);
-        shadow.normal.textColor = Color.black;
-
-        float boxWidth = 500f;
-        float boxHeight = 60f;
-
-        Rect rect = new Rect(
-            (Screen.width - boxWidth) / 2f,
-            30f,
-            boxWidth,
-            boxHeight
-        );
-
-        string message = null;
-
-        if (shooterPlacementMode)
-        {
-            message = "Выбери клетку для стрелка";
-        }
-        else if (heroPlacementMode)
-        {
-            message = "Выбери клетку для героя";
-        }
-        else if (waitingForRespawn)
-        {
-            int secondsLeft = Mathf.CeilToInt(
-                respawnReadyTime - Time.time
-            );
-
-            message = "Возрождение через: "
-                + Mathf.Max(0, secondsLeft);
-        }
-        else if (canRespawn && !heroPlaced)
-        {
-            style.normal.textColor = Color.green;
-            message = "Герой готов! Нажми 1";
-        }
-
-        if (message != null)
-        {
-            GUI.Label(
-                new Rect(
-                    rect.x + 2,
-                    rect.y + 2,
-                    rect.width,
-                    rect.height
-                ),
-                message,
-                shadow
-            );
-
-            GUI.Label(rect, message, style);
-        }
+        bool locked = controlling && !paused;
+        Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+        Cursor.visible = !locked;
     }
 }

@@ -147,7 +147,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 56d7ce61a410a1141bb087fbbb88ba1f, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::InputControl
+  m_EditorClassIdentifier: Assembly-CSharp::CameraFollow
   target: {fileID: 0}
   mouseSensitivity: 3
   distance: 5
@@ -448,7 +448,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!54 &507990588
 Rigidbody:
   m_ObjectHideFlags: 0
@@ -583,10 +583,26 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 62c2e66c65b0a5e419c01448dd29c6a3, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnemyAI
-  speed: 1
   grid: {fileID: 465102901}
-  damage: 1
-  attackInterval: 1
+  match: {fileID: 0}
+  report:
+    health: 60
+    damage: 10
+    speed: 0.65
+    interval: 1
+    reward: 25
+  debts:
+    health: 110
+    damage: 12
+    speed: 0.8
+    interval: 1
+    reward: 40
+  deadline:
+    health: 40
+    damage: 20
+    speed: 1.35
+    interval: 0.7
+    reward: 35
 --- !u!114 &507990594
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -719,7 +735,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 56d7ce61a410a1141bb087fbbb88ba1f, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::InputControl
+  m_EditorClassIdentifier: Assembly-CSharp::CameraFollow
   target: {fileID: 2087689815}
   mouseSensitivity: 3
   distance: 6
@@ -804,15 +820,161 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GameManager
   grid: {fileID: 465102901}
   hero: {fileID: 2087689810}
-  cameraFollow: {fileID: 637297154}
   enemy: {fileID: 507990587}
   shooterPrefab: {fileID: 1409828798}
-  shooterSpawnHeight: 0.5
-  enemySpawnHeight: 0.5
-  respawnCooldown: 5
-  overviewPosition: {x: 0, y: 12, z: -12}
-  overviewRotation: {x: 45, y: 0, z: 0}
-  spawnHeight: 0.5
+  cameraFollow: {fileID: 637297154}
+  overviewPitch: 40
+  coffeeIcon: {fileID: 0}
+  staplerIcon: {fileID: 0}
+  lunchIcon: {fileID: 0}
+  packIcon: {fileID: 0}
+  levels:
+  - waves:
+    - enemies:
+      - kind: 0
+        lane: 2
+        delay: 0
+      - kind: 0
+        lane: 4
+        delay: 5
+      - kind: 0
+        lane: 3
+        delay: 5
+    - enemies:
+      - kind: 0
+        lane: 1
+        delay: 0
+      - kind: 0
+        lane: 5
+        delay: 5
+      - kind: 0
+        lane: 3
+        delay: 5
+  - waves:
+    - enemies:
+      - kind: 0
+        lane: 3
+        delay: 0
+      - kind: 0
+        lane: 2
+        delay: 4
+      - kind: 0
+        lane: 4
+        delay: 4
+      - kind: 0
+        lane: 1
+        delay: 4
+    - enemies:
+      - kind: 0
+        lane: 2
+        delay: 0
+      - kind: 1
+        lane: 2
+        delay: 4
+      - kind: 0
+        lane: 4
+        delay: 4
+      - kind: 1
+        lane: 4
+        delay: 4
+    - enemies:
+      - kind: 1
+        lane: 1
+        delay: 0
+      - kind: 0
+        lane: 3
+        delay: 4
+      - kind: 1
+        lane: 5
+        delay: 4
+      - kind: 0
+        lane: 5
+        delay: 4
+  - waves:
+    - enemies:
+      - kind: 0
+        lane: 3
+        delay: 0
+      - kind: 0
+        lane: 4
+        delay: 3
+      - kind: 0
+        lane: 2
+        delay: 3
+      - kind: 0
+        lane: 1
+        delay: 3
+    - enemies:
+      - kind: 0
+        lane: 4
+        delay: 0
+      - kind: 1
+        lane: 2
+        delay: 3
+      - kind: 0
+        lane: 5
+        delay: 3
+      - kind: 1
+        lane: 3
+        delay: 3
+      - kind: 0
+        lane: 2
+        delay: 3
+    - enemies:
+      - kind: 1
+        lane: 1
+        delay: 0
+      - kind: 2
+        lane: 4
+        delay: 3
+      - kind: 1
+        lane: 5
+        delay: 3
+      - kind: 2
+        lane: 1
+        delay: 3
+      - kind: 2
+        lane: 3
+        delay: 3
+    - enemies:
+      - kind: 1
+        lane: 4
+        delay: 0
+      - kind: 2
+        lane: 2
+        delay: 3
+      - kind: 1
+        lane: 2
+        delay: 3
+      - kind: 0
+        lane: 5
+        delay: 3
+      - kind: 1
+        lane: 3
+        delay: 3
+      - kind: 2
+        lane: 4
+        delay: 3
+  preparation: 8
+  intermission: 10
+  price: 190000004b0000003200000064000000
+  cooldown:
+  - 7
+  - 5
+  - 15
+  - 20
+  coffeeIncome: 25
+  coffeeInterval: 8
+  hp: 1e00000032000000c80000001e000000
+  models:
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
 --- !u!4 &1140869810
 Transform:
   m_ObjectHideFlags: 0
@@ -844,12 +1006,12 @@ GameObject:
   - component: {fileID: 1409828804}
   - component: {fileID: 1409828803}
   m_Layer: 0
-  m_Name: PeaShooter
+  m_Name: Stapler
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!135 &1409828799
 SphereCollider:
   m_ObjectHideFlags: 0
@@ -985,14 +1147,10 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b3c3302c8c1dd4249a189fe64f562941, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PeaShooter
-  fireInterval: 1.5
-  projectileSpeed: 8
-  damage: 1
-  projectileSpawnHeight: 0.3
-  detectionRange: 20
-  grid: {fileID: 465102901}
+  m_EditorClassIdentifier: Assembly-CSharp::Stapler
   projectilePrefab: {fileID: 0}
+  damage: 20
+  interval: 1
 --- !u!1 &2011222341
 GameObject:
   m_ObjectHideFlags: 0
@@ -1124,7 +1282,7 @@ Transform:
   m_GameObject: {fileID: 2011222341}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -0.26, y: -0.07, z: -2.43}
+  m_LocalPosition: {x: -0.26, y: -0.07, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1287,6 +1445,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMovement
   speed: 5
+  grid: {fileID: 0}
 --- !u!114 &2087689817
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1312,9 +1471,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 61870eb2641c93f48b85b79946aecc1d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::HeroCombat
-  damage: 1
-  attackRange: 1.5
-  attackCooldown: 0.7
+  damage: 30
+  interval: 0.5
+  reach: 1.5
 --- !u!114 &2087689819
 MonoBehaviour:
   m_ObjectHideFlags: 0

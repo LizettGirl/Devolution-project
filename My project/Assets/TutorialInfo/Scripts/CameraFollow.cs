@@ -15,7 +15,7 @@ public class CameraFollow : MonoBehaviour
     void Update()
     {
         // В режиме обзора target пустой — мышь не вращает камеру
-        if (target == null)
+        if (target == null || Time.timeScale == 0)
             return;
 
         if (Cursor.lockState != CursorLockMode.Locked)
@@ -29,7 +29,7 @@ public class CameraFollow : MonoBehaviour
 
     void LateUpdate()
     {
-        if (target == null)
+        if (target == null || Time.timeScale == 0)
             return;
 
         Quaternion rotation =
