@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
+/// <summary>Координирует выбор уровня, волны, установку защитников и состояние матча. Находится на объекте GameManager в SampleScene.</summary>
 public class GameManager : MonoBehaviour
 {
     public GridPlane grid;
@@ -115,6 +116,9 @@ public class GameManager : MonoBehaviour
         nextLevel = MainMenu;
     }
 
+    /// <summary>Запускает уровень из меню.</summary>
+    /// <param name="number">Индекс уровня от нуля.</param>
+    /// <remarks>Неверный индекс, отсутствие волн или повторный запуск вне меню дают ранний выход. При успехе сохраняет уровень, закрывает меню и планирует первую волну. Нужны заполненные массивы уровней и волн.</remarks>
     public void Play(int number)
     {
         if (!inMenu || number < 0 || number >= levels.Length || levels[number].waves.Length == 0) return;
@@ -128,6 +132,9 @@ public class GameManager : MonoBehaviour
         desk?.Dispose();
         Time.timeScale = 1;
     }
+    /// <summary>Прибавляет сумму к мотивации.</summary>
+    /// <param name="amount">Количество единиц мотивации.</param>
+    /// <remarks>Вызывают Кофе и обработчик гибели врага. Проверки знака и паузы внутри нет. Отрицательная сумма уменьшит баланс.</remarks>
     public void AddIncome(int amount) => motivation += amount;
 
     void Update()
@@ -171,6 +178,8 @@ public class GameManager : MonoBehaviour
         enemies.Add(obj);
         obj.SetActive(true);
     }
+    /// <summary>Снимает одно очко прочности ПК при прорыве.</summary>
+    /// <remarks>Вызывать один раз после удаления прорвавшегося врага с поля. В меню, на паузе и после конца игры ничего не меняет. При нуле завершает матч.</remarks>
     public void Breach()
     {
         if (!inMenu && !paused && !ended && --integrity == 0) Finish();
@@ -181,8 +190,13 @@ public class GameManager : MonoBehaviour
         ExitControl();
         Time.timeScale = 0;
     }
+    /// <summary>Повторно загружает текущий уровень.</summary>
+    /// <remarks>Вызывать после поражения. Передаёт текущий индекс в Reload. Состояние объектов сцены создаётся заново.</remarks>
     public void Replay() => Reload(level);
 
+    /// <summary>Запоминает назначение и заново загружает активную сцену.</summary>
+    /// <param name="number">Индекс уровня, MainMenu (−1) или LevelMenu (−2).</param>
+    /// <remarks>Освобождает курсор и восстанавливает ход времени. Сцена должна быть включена в сборку. При неверном положительном индексе Play оставит меню открытым.</remarks>
     public void Reload(int number)
     {
         nextLevel = number;
@@ -197,6 +211,8 @@ public class GameManager : MonoBehaviour
         HandleInput();
         hud.Refresh(this);
     }
+    /// <summary>Переключает паузу, масштаб времени и режим курсора.</summary>
+    /// <remarks>Вызывать только в текущем матче. Метод сам не проверяет меню и конец игры. Повторный вызов снимает паузу.</remarks>
     public void TogglePause()
     {
         paused = !paused;
@@ -247,8 +263,15 @@ public class GameManager : MonoBehaviour
         highlight.SetActive(true);
         if (click) TryPlace(x,y);
     }
+    /// <summary>Проверяет доступность карточки без изменения игры.</summary>
+    /// <param name="i">Индекс карточки от 0 до 3. Степлер имеет индекс 1.</param>
+    /// <returns>true при корректном индексе, активной стратегии, достаточном балансе и истёкшей перезарядке. Иначе false.</returns>
+    /// <remarks>Клетка здесь не проверяется. Массивы цен и таймеров должны содержать четыре элемента.</remarks>
     public bool Available(int i) => i>=0 && i<4 && !inMenu && !controlling && !ended && !paused &&
         motivation >= price[i] && Time.time >= ready[i];
+    /// <summary>Выбирает доступную карточку или снимает повторный выбор.</summary>
+    /// <param name="i">Индекс карточки от 0 до 3. Степлер имеет индекс 1.</param>
+    /// <remarks>Недоступная другая карточка сохраняет старый выбор. Индекс −1 означает отсутствие выбора. Перед установкой проверьте selected.</remarks>
     public void SelectCard(int i)
     {
         if (selected == i) selected = -1;
@@ -266,6 +289,10 @@ public class GameManager : MonoBehaviour
         return true;
     }
 
+    /// <summary>Проверяет клетку и размещает выбранного защитника.</summary>
+    /// <param name="x">Столбец от 0 до 9.</param>
+    /// <param name="y">Строка от 0 до 4, в мире соответствует оси Z.</param>
+    /// <remarks>Вызывать после Awake при выбранной карточке. При отказе сохраняет выбор и баланс. При успехе активирует объект, списывает цену и сбрасывает выбор. Перекур запускает ручной режим, остальные занимают клетку и начинают перезарядку. Нужны ссылки на шаблоны с компонентами UnitHealth и Stapler для стационарных юнитов.</remarks>
     public void TryPlace(int x,int y)
     {
         if (!CanPlace(x,y)) return;
@@ -298,6 +325,8 @@ public class GameManager : MonoBehaviour
         cameraFollow.FollowTarget(hero.transform);
         CursorMode();
     }
+    /// <summary>Отключает героя и возвращает обзор поля.</summary>
+    /// <remarks>Сбрасывает выбор и цель камеры. Только при активном управлении назначает время готовности Перекура. Вызов вне ручного режима тоже снимает выбор.</remarks>
     public void ExitControl()
     {
         if (controlling) ready[3] = Time.time + cooldown[3];

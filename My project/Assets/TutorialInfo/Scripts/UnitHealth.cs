@@ -1,6 +1,7 @@
 using UnityEngine;
 using System.Collections.Generic;
 
+/// <summary>Хранит здоровье, сторону и линию юнита. Общий список активных компонентов нужен для поиска целей и ограничения движения.</summary>
 public class UnitHealth : MonoBehaviour
 {
     static readonly List<UnitHealth> field = new();
@@ -8,6 +9,11 @@ public class UnitHealth : MonoBehaviour
     public int HP { get; private set; }
     public int Lane { get; private set; }
     public bool IsEnemy { get; private set; }
+    /// <summary>Задаёт текущее и максимальное здоровье, линию и сторону.</summary>
+    /// <param name="hp">Положительный запас здоровья.</param>
+    /// <param name="lane">Индекс линии от нуля.</param>
+    /// <param name="enemy">true для врага, по умолчанию false для союзника.</param>
+    /// <remarks>Вызывать до активации копии. Границы не проверяются. Повторный вызов полностью восстановит здоровье до указанного значения. При включении OnEnable добавляет объект в общий список.</remarks>
     public void Setup(int hp, int lane, bool enemy = false)
     {
         HP = maxHealth = hp;
@@ -18,6 +24,11 @@ public class UnitHealth : MonoBehaviour
     void OnEnable() { HP = maxHealth; field.Add(this); }
     void OnDisable() => field.Remove(this);
 
+    /// <summary>Ищет ближайшего живого противника своей линии.</summary>
+    /// <param name="reach">Максимальное расстояние по X, включая границу.</param>
+    /// <param name="forwardOnly">При true союзник смотрит вправо, враг влево. При false проверяются обе стороны.</param>
+    /// <returns>Ссылка UnitHealth или null, если подходящей цели нет.</returns>
+    /// <remarks>Не наносит урон. При равной дистанции выигрывает последний подходящий элемент списка. Отрицательный радиус исключает все цели.</remarks>
     public UnitHealth Nearest(float reach, bool forwardOnly)
     {
         UnitHealth best = null;
@@ -33,6 +44,10 @@ public class UnitHealth : MonoBehaviour
         return best;
     }
     // Проверяем весь путь за кадр, чтобы не перескочить через врага.
+    /// <summary>Вычисляет допустимую координату X с зазором 0,55 до противника.</summary>
+    /// <param name="destination">Желаемая мировая координата X, а не длина шага.</param>
+    /// <returns>float, разрешённая конечная координата X.</returns>
+    /// <remarks>Сам объект не двигает. Своих пропускает. Границы поля вызывающий код учитывает отдельно.</remarks>
     public float LimitMove(float destination)
     {
         float x = transform.position.x;
@@ -47,6 +62,9 @@ public class UnitHealth : MonoBehaviour
         return x + direction * step;
     }
 
+    /// <summary>Уменьшает HP и обрабатывает гибель.</summary>
+    /// <param name="amount">Положительный целочисленный урон.</param>
+    /// <remarks>Игнорирует неположительный урон и цель с нулевым HP. При гибели врага нужны EnemyAI и его match для выплаты. Отключает погибшего, уничтожает объекты без тега Hero. При прорыве этот метод не вызывают.</remarks>
     public void TakeDamage(int amount)
     {
         if (HP <= 0 || amount <= 0) return;

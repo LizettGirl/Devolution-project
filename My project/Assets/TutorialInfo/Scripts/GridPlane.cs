@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.Rendering;
 
+/// <summary>Переводит координаты между клетками и миром Unity. Компонент Plane задаёт геометрию сетки для размещения, движения и появления врагов.</summary>
 public class GridPlane : MonoBehaviour
 {
     [Header("Размер сетки")]
@@ -102,6 +103,11 @@ public class GridPlane : MonoBehaviour
     }
 
     // Получить центр конкретной клетки
+    /// <summary>Вычисляет центр клетки на высоте поля.</summary>
+    /// <param name="column">Номер столбца по X с нуля.</param>
+    /// <param name="row">Номер строки по Z с нуля.</param>
+    /// <returns>Vector3 в мировых координатах.</returns>
+    /// <remarks>Индексы не ограничивает. Spawn специально передаёт column равным columns, чтобы враг появился справа за полем. Состояние не меняет.</remarks>
     public Vector3 GetCellCenter(int column, int row)
     {
         float x = transform.position.x
@@ -116,6 +122,12 @@ public class GridPlane : MonoBehaviour
     }
 
     // Определить, в какую клетку попала точка
+    /// <summary>Определяет клетку по мировым X и Z точки.</summary>
+    /// <param name="worldPosition">Мировая точка, например hit.point после попадания луча.</param>
+    /// <param name="column">Выходной индекс столбца.</param>
+    /// <param name="row">Выходной индекс строки.</param>
+    /// <returns>true внутри поля, иначе false.</returns>
+    /// <remarks>Записывает оба индекса даже при false. Используйте их для массива только при true. Правая и дальняя границы исключены. Нужен положительный размер клетки и сетка вдоль мировых осей.</remarks>
     public bool TryGetCell(
         Vector3 worldPosition,
         out int column,
