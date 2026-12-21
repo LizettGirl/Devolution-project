@@ -967,14 +967,14 @@ MonoBehaviour:
   coffeeInterval: 8
   hp: 1e00000032000000c80000001e000000
   models:
+  - {fileID: 5745236209172360135, guid: 19b0dce7191487048b96bbf81852de83, type: 3}
+  - {fileID: 1565231786457495062, guid: b4b538b3f148cf1498977524a66c1936, type: 3}
+  - {fileID: 8757316718007959160, guid: 5969b430f46bc58458b3d0ec40468d18, type: 3}
+  - {fileID: 8363047899774405401, guid: 27b89af290e448546920a51dcb55d07b, type: 3}
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
+  - {fileID: 2279898477905924759, guid: 4e540095294a57848bd5c8e21af5c841, type: 3}
 --- !u!4 &1140869810
 Transform:
   m_ObjectHideFlags: 0
