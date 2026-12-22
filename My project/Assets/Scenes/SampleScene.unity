@@ -971,9 +971,9 @@ MonoBehaviour:
   - {fileID: 1565231786457495062, guid: b4b538b3f148cf1498977524a66c1936, type: 3}
   - {fileID: 8757316718007959160, guid: 5969b430f46bc58458b3d0ec40468d18, type: 3}
   - {fileID: 8363047899774405401, guid: 27b89af290e448546920a51dcb55d07b, type: 3}
-  - {fileID: 0}
-  - {fileID: 0}
-  - {fileID: 0}
+  - {fileID: 2333679879199367028, guid: 2fd250977168f88469e9bcbd7b8dc221, type: 3}
+  - {fileID: 271122215126027116, guid: 41c41fbd3863f3743b20e7e2d36d5da3, type: 3}
+  - {fileID: 6728476914440152663, guid: e6a68ee7548a9884fada1653d0de8793, type: 3}
   - {fileID: 2279898477905924759, guid: 4e540095294a57848bd5c8e21af5c841, type: 3}
 --- !u!4 &1140869810
 Transform:
