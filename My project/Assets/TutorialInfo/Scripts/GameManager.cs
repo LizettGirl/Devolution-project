@@ -94,6 +94,7 @@ public class GameManager : MonoBehaviour
     {
         Time.timeScale = 1;
         waveManager = GetComponent<WaveManager>();
+        waveManager.game = this;
         PrepareObjects();
         grid.lineColor = new Color(.46f, .48f, .51f);
         grid.lineWidth = .018f;
@@ -145,7 +146,7 @@ public class GameManager : MonoBehaviour
         if (levels[number].waves.Length == 0) return;
         inMenu = false;
         level = number;
-        waveManager.StartLevel(this);
+        waveManager.BeginWave(preparation);
     }
 
     public void Replay()

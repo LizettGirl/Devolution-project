@@ -3,9 +3,9 @@ using UnityEngine;
 
 public class WaveManager : MonoBehaviour
 {
-    private GameManager game;
+    internal GameManager game;
     private readonly List<UnitHealth> enemies = new List<UnitHealth>();
-    private GameManager.SpawnPoint[] current;
+    private GameManager.SpawnPoint[] current { get { return game.waves[wave].enemies; } }
     private int index;
 
     public int wave { get; private set; }
@@ -13,16 +13,8 @@ public class WaveManager : MonoBehaviour
     public int remaining { get { return enemies.Count + current.Length - index; } }
     public bool Waiting { get { return index == 0 && nextSpawn > Time.time; } }
 
-    internal void StartLevel(GameManager match)
+    internal void BeginWave(float wait)
     {
-        game = match;
-        wave = 0;
-        BeginWave(game.preparation);
-    }
-
-    private void BeginWave(float wait)
-    {
-        current = game.waves[wave].enemies;
         index = 0;
         nextSpawn = Time.time + wait;
         if (current.Length > 0) nextSpawn += current[0].delay;
