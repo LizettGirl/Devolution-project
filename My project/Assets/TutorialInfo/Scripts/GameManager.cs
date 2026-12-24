@@ -62,14 +62,14 @@ public class GameManager : MonoBehaviour
     [Header("Кофе")]
     [Min(1)] public int coffeeIncome = 25;
     [Min(.1f)] public float coffeeInterval = 10;
-    public readonly float[] ready = new float[4];
+    public float[] ready { get { return placement.ready; } }
     [Min(1)] public int[] hp = { 30, 50, 200, 30 };
-    GameObject[,] cells;
+    private UnitPlacement placement;
     private WaveManager waveManager;
     public int motivation { get; private set; } = 150;
     public int integrity { get; private set; } = 3;
     public int wave { get { return waveManager.wave; } }
-    public int selected { get; private set; } = -1;
+    public int selected { get { return placement.selected; } }
     public bool controlling { get; private set; }
     public bool paused { get; private set; }
     public bool ended { get; private set; }
@@ -96,7 +96,8 @@ public class GameManager : MonoBehaviour
         PrepareObjects();
         PrepareGrid();
         cameraFollow.PrepareCamera(grid);
-        cells = new GameObject[grid.columns, grid.rows];
+        placement = GetComponent<UnitPlacement>();
+        placement.Setup(this, waveManager);
         desk = new OfficeDesk(grid, models);
         CreateHighlight();
         desk.Model(hero, 3);
@@ -255,7 +256,7 @@ public class GameManager : MonoBehaviour
     {
         if (Input.GetMouseButtonDown(1))
         {
-            selected = -1;
+            placement.selected = -1;
             return;
         }
 
@@ -284,82 +285,31 @@ public class GameManager : MonoBehaviour
         if (!gridCollider.Raycast(ray, out RaycastHit hit, 100)) return;
         if (!grid.TryGetCell(hit.point, out int x, out int y)) return;
         highlight.transform.position = grid.GetCellCenter(x, y) + Vector3.up * .016f;
-        if (CanPlace(x, y)) tile.sharedMaterial = desk.green;
+        if (placement.CanPlace(x, y)) tile.sharedMaterial = desk.green;
         else tile.sharedMaterial = desk.red;
         highlight.SetActive(true);
         if (click) TryPlace(x, y);
     }
 
+    // Сохраняем публичные методы выбора и установки для существующих вызовов.
     public bool Available(int i)
     {
-        if (i < 0 || i >= 4) return false;
-        if (inMenu || controlling || ended || paused) return false;
-
-        return motivation >= price[i] && Time.time >= ready[i];
+        return placement.Available(i);
     }
 
     public void SelectCard(int i)
     {
-        if (selected == i) selected = -1;
-        else if (Available(i)) selected = i;
+        placement.SelectCard(i);
     }
 
-    private bool CanPlace(int x, int y)
-    {
-        if (!Available(selected)) return false;
-        if (x < 0 || x >= grid.columns || y < 0 || y >= grid.rows) return false;
-        // После смерти объект отключается и клетка сразу свободна.
-        if (cells[x, y] && cells[x, y].activeSelf) return false;
-        Vector3 center = grid.GetCellCenter(x, y);
-        return !waveManager.EnemyAt(center.x, y);
-    }
-
-    // Размещение союзников
     public void TryPlace(int x, int y)
     {
-        if (!CanPlace(x, y)) return;
+        if (!placement.CanPlace(x, y)) return;
         highlight.SetActive(false);
         int card = selected;
-        GameObject unit;
-        if (card == 3)
-        {
-            // Перекур уже есть в сцене. При повторной установке восстанавливаем его HP.
-            unit = hero;
-            PrepareUnit(unit, card, x, y);
-            EnterControl();
-        }
-        else
-        {
-            unit = Instantiate(shooterPrefab);
-            PrepareUnit(unit, card, x, y);
-            ConfigureDefender(unit, card);
-            cells[x, y] = unit;
-        }
-
-        unit.SetActive(true);
-        PayForUnit(card);
-        selected = -1;
-    }
-
-    private void PrepareUnit(GameObject unit, int card, int x, int y)
-    {
-        unit.transform.position = grid.GetCellCenter(x, y) + Vector3.up * .24f;
-        unit.name = unitNames[card];
-        unit.GetComponent<UnitHealth>().Setup(hp[card], y);
-    }
-
-    private void ConfigureDefender(GameObject unit, int card)
-    {
-        desk.Model(unit, card);
-        // Только Степлер стреляет. Для Обеда достаточно здоровья и модели.
-        Stapler stapler = unit.GetComponent<Stapler>();
-        stapler.enabled = card == 1;
-        if (card == 0)
-        {
-            // Coffee читает match в OnEnable, поэтому задаём ссылку до включения.
-            Coffee coffee = unit.AddComponent<Coffee>();
-            coffee.match = this;
-        }
+        placement.Place(x, y);
+        motivation -= price[card];
+        placement.CompletePurchase(card);
     }
 
     // Экономика
@@ -368,16 +318,9 @@ public class GameManager : MonoBehaviour
         motivation += amount;
     }
 
-    private void PayForUnit(int card)
-    {
-        motivation -= price[card];
-        // У Перекура отсчёт начинается при выходе из управления.
-        if (card != 3) ready[card] = Time.time + cooldown[card];
-    }
-
     // Управление Перекуром
 
-    private void EnterControl()
+    internal void EnterControl()
     {
         controlling = true;
         cameraFollow.ShowHero(hero.transform);
@@ -389,7 +332,7 @@ public class GameManager : MonoBehaviour
         if (controlling) ready[3] = Time.time + cooldown[3];
         hero.SetActive(false);
         controlling = false;
-        selected = -1;
+        placement.selected = -1;
         cameraFollow.FollowTarget(null);
         CursorMode();
         cameraFollow.FrameGrid(overviewPitch);
