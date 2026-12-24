@@ -41,20 +41,7 @@ public class GameManager : MonoBehaviour
     public Level[] levels;
     [Min(0)] public float preparation = 8;
     [Min(0)] public float intermission = 10;
-    // При перезагрузке сцены передаём только номер следующего уровня.
-    public const int MainMenu = -1;
-    public const int LevelMenu = -2;
-    static int nextLevel = MainMenu;
-    public int level { get; private set; }
-    public bool inMenu { get; private set; } = true;
-    public bool won { get { return ended && integrity > 0; } }
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    private static void ResetLevel()
-    {
-        nextLevel = MainMenu;
-    }
 
-    public Wave[] waves { get { return levels[level].waves; } }
     public static readonly string[] unitNames = { "Кофе", "Степлер", "Обед", "Перекур" };
     [Header("Кофе, Степлер, Обед, Перекур")]
     [Min(0)] public int[] price = { 50, 75, 50, 100 };
@@ -62,14 +49,33 @@ public class GameManager : MonoBehaviour
     [Header("Кофе")]
     [Min(1)] public int coffeeIncome = 25;
     [Min(.1f)] public float coffeeInterval = 10;
-    public float[] ready { get { return placement.ready; } }
     [Min(1)] public int[] hp = { 30, 50, 200, 30 };
+
+    [Header("Модели союзников, затем Отчёт, Долги, Дедлайн и ПК")]
+    public GameObject[] models = new GameObject[8];
+
     private UnitPlacement placement;
     private WaveManager waveManager;
+    private DeploymentHud hud;
+    internal OfficeDesk desk { get; private set; }
+    private InputController input;
+    private UnitHealth heroHealth;
+    internal int HeroHP { get { return heroHealth.HP; } }
+
+    // При перезагрузке сцены передаём только номер следующего уровня.
+    public const int MainMenu = -1;
+    public const int LevelMenu = -2;
+    static int nextLevel = MainMenu;
+    public int level { get; private set; }
+    public bool inMenu { get; private set; } = true;
+    public bool won { get { return ended && integrity > 0; } }
+
+    public Wave[] waves { get { return levels[level].waves; } }
     public int motivation { get; private set; } = 150;
     public int integrity { get; private set; } = 3;
     public int wave { get { return waveManager.wave; } }
     public int selected { get { return placement.selected; } }
+    public float[] ready { get { return placement.ready; } }
     public bool controlling { get; private set; }
     public bool paused { get; private set; }
     public bool ended { get; private set; }
@@ -77,16 +83,13 @@ public class GameManager : MonoBehaviour
     public int remaining { get { return waveManager.remaining; } }
     public bool Waiting { get { return waveManager.Waiting; } }
 
-    DeploymentHud hud;
-    internal OfficeDesk desk { get; private set; }
-    private InputController input;
-    [Header("Модели союзников, затем Отчёт, Долги, Дедлайн и ПК")]
-    public GameObject[] models = new GameObject[8];
-
-    private UnitHealth heroHealth;
-    internal int HeroHP { get { return heroHealth.HP; } }
-
     // Подготовка игры
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetLevel()
+    {
+        nextLevel = MainMenu;
+    }
+
     private void Awake()
     {
         Time.timeScale = 1;
@@ -199,7 +202,7 @@ public class GameManager : MonoBehaviour
         input.CursorMode();
     }
 
-    // Сохраняем публичные методы выбора и установки для существующих вызовов.
+    // Выбор и оплата союзников
     public bool Available(int i)
     {
         return placement.Available(i);
@@ -220,7 +223,6 @@ public class GameManager : MonoBehaviour
         placement.CompletePurchase(card);
     }
 
-    // Экономика
     public void AddIncome(int amount)
     {
         motivation += amount;

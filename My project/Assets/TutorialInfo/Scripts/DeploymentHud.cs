@@ -62,10 +62,7 @@ internal sealed class DeploymentHud
                 pickingMode = PickingMode.Ignore
             };
             icon.AddToClassList("portrait");
-            if (!icons[i])
-            {
-                icon.generateVisualContent += DrawPlaceholder;
-            }
+            if (!icons[i]) icon.generateVisualContent += DrawPlaceholder;
             card.Add(icon);
             Label tab = Text(card, "tab", (i + 1).ToString());
             tab.style.backgroundColor = accent;
@@ -129,10 +126,7 @@ internal sealed class DeploymentHud
         for (int i = 0; i < buttons.Length; i++)
         {
             buttons[i].style.display = i < actions.Length ? DisplayStyle.Flex : DisplayStyle.None;
-            if (i < actions.Length)
-            {
-                buttons[i].text = actions[i];
-            }
+            if (i < actions.Length) buttons[i].text = actions[i];
         }
     }
 
@@ -141,14 +135,8 @@ internal sealed class DeploymentHud
         if (g.paused || g.ended)
         {
             string info = $"Уровень {g.level + 1}     /     Волна {g.wave + 1} из {g.waves.Length}     /     ПК   {g.integrity} из 3";
-            if (g.paused)
-            {
-                Show("Пауза", info, "Продолжить    [Esc]", "Выйти в главное меню");
-            }
-            else if (!g.won)
-            {
-                Show("Вы уволены!", info, "Попробовать снова", "Главное меню");
-            }
+            if (g.paused) Show("Пауза", info, "Продолжить    [Esc]", "Выйти в главное меню");
+            else if (!g.won) Show("Вы уволены!", info, "Попробовать снова", "Главное меню");
             else if (g.level + 1 < g.levels.Length)
             {
                 Show("18:00. Рабочий день окончен!", info, "Следующий уровень", "Главное меню");
@@ -181,10 +169,7 @@ internal sealed class DeploymentHud
         {
             for (int i = 0; i < buttons.Length; i++)
             {
-                if (buttons[i].resolvedStyle.display != DisplayStyle.None && Over(buttons[i]))
-                {
-                    choice = i;
-                }
+                if (buttons[i].resolvedStyle.display != DisplayStyle.None && Over(buttons[i])) choice = i;
             }
         }
         if (g.inMenu)
@@ -193,24 +178,12 @@ internal sealed class DeploymentHud
             {
                 page = Page.Main;
             }
-            else if (page == Page.Levels && choice >= 0)
-            {
-                g.Play(choice);
-            }
+            else if (page == Page.Levels && choice >= 0) g.Play(choice);
             else if (page == Page.Main)
             {
-                if (choice == 0)
-                {
-                    g.Play(0);
-                }
-                if (choice == 1)
-                {
-                    page = Page.Levels;
-                }
-                if (choice == 2)
-                {
-                    page = Page.Controls;
-                }
+                if (choice == 0) g.Play(0);
+                if (choice == 1) page = Page.Levels;
+                if (choice == 2) page = Page.Controls;
                 if (choice == 3)
                 {
 #if UNITY_EDITOR
@@ -222,28 +195,13 @@ internal sealed class DeploymentHud
             }
             return;
         }
-        if (choice == 1)
-        {
-            g.Reload(GameManager.MainMenu);
-        }
+        if (choice == 1) g.Reload(GameManager.MainMenu);
         else if (choice == 0 || Input.GetKeyDown(KeyCode.Return) || escape && g.paused)
         {
-            if (g.paused)
-            {
-                g.TogglePause();
-            }
-            else if (!g.won)
-            {
-                g.Replay();
-            }
-            else if (g.level + 1 < g.levels.Length)
-            {
-                g.Reload(g.level + 1);
-            }
-            else
-            {
-                g.Reload(GameManager.LevelMenu);
-            }
+            if (g.paused) g.TogglePause();
+            else if (!g.won) g.Replay();
+            else if (g.level + 1 < g.levels.Length) g.Reload(g.level + 1);
+            else g.Reload(GameManager.LevelMenu);
         }
     }
 
@@ -279,10 +237,7 @@ internal sealed class DeploymentHud
             lastPage = page;
         }
         wasOpen = window;
-        if (g.inMenu)
-        {
-            return;
-        }
+        if (g.inMenu) return;
         daily.text = "Уровень    " + (g.level + 1);
         balance.text = "Мотивация    " + g.motivation;
         wave.text = $"Волна    {g.wave + 1} / {g.waves.Length}";
@@ -320,26 +275,11 @@ internal sealed class DeploymentHud
             float left = g.ready[i] - Time.time;
             int missing = g.price[i] - g.motivation;
             string reason;
-            if (g.controlling)
-            {
-                reason = "Управление";
-            }
-            else if (left > 0)
-            {
-                reason = Mathf.CeilToInt(left) + " с";
-            }
-            else if (missing > 0)
-            {
-                reason = "Не хватает " + missing;
-            }
-            else if (g.selected == i)
-            {
-                reason = "Выбрано";
-            }
-            else
-            {
-                reason = "Готово";
-            }
+            if (g.controlling) reason = "Управление";
+            else if (left > 0) reason = Mathf.CeilToInt(left) + " с";
+            else if (missing > 0) reason = "Не хватает " + missing;
+            else if (g.selected == i) reason = "Выбрано";
+            else reason = "Готово";
 
             states[i].text = g.price[i] + " мот.    /    " + reason;
             cards[i].EnableInClassList("selected", g.selected == i);
