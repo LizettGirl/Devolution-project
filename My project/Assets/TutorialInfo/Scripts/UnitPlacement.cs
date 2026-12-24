@@ -38,9 +38,8 @@ public class UnitPlacement : MonoBehaviour
         return !waves.EnemyAt(grid.GetCellCenter(x, y).x, y);
     }
 
-    internal void Place(int x, int y)
+    internal void Place(int card, int x, int y)
     {
-        int card = selected;
         GameObject unit;
         if (card == 3) unit = game.hero;
         else unit = Instantiate(game.shooterPrefab);

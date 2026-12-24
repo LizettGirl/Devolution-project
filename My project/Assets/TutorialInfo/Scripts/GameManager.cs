@@ -79,12 +79,10 @@ public class GameManager : MonoBehaviour
 
     DeploymentHud hud;
     internal OfficeDesk desk { get; private set; }
-    GameObject highlight;
-    Renderer tile;
+    private InputController input;
     [Header("Модели союзников, затем Отчёт, Долги, Дедлайн и ПК")]
     public GameObject[] models = new GameObject[8];
 
-    private Collider gridCollider;
     private UnitHealth heroHealth;
     internal int HeroHP { get { return heroHealth.HP; } }
 
@@ -94,12 +92,14 @@ public class GameManager : MonoBehaviour
         Time.timeScale = 1;
         waveManager = GetComponent<WaveManager>();
         PrepareObjects();
-        PrepareGrid();
+        grid.lineColor = new Color(.46f, .48f, .51f);
+        grid.lineWidth = .018f;
         cameraFollow.PrepareCamera(grid);
         placement = GetComponent<UnitPlacement>();
         placement.Setup(this, waveManager);
         desk = new OfficeDesk(grid, models);
-        CreateHighlight();
+        input = GetComponent<InputController>();
+        input.Setup(this, placement);
         desk.Model(hero, 3);
         hero.GetComponent<PlayerMovement>().grid = grid;
         heroHealth = hero.GetComponent<UnitHealth>();
@@ -117,25 +117,6 @@ public class GameManager : MonoBehaviour
                 collider.enabled = false;
             }
         }
-    }
-
-    private void PrepareGrid()
-    {
-        gridCollider = grid.GetComponent<Collider>();
-
-        grid.lineColor = new Color(.46f, .48f, .51f);
-        grid.lineWidth = .018f;
-    }
-
-    private void CreateHighlight()
-    {
-        highlight = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        highlight.name = "Подсветка клетки";
-        highlight.GetComponent<Collider>().enabled = false;
-        highlight.transform.localScale = new Vector3(.94f, .02f, .94f);
-        tile = highlight.GetComponent<Renderer>();
-        tile.sharedMaterial = desk.green;
-        highlight.SetActive(false);
     }
 
     private void Start()
@@ -206,7 +187,7 @@ public class GameManager : MonoBehaviour
     private void LateUpdate()
     {
         if (!controlling && !paused && !ended) cameraFollow.FrameGrid(overviewPitch);
-        HandleInput();
+        input.HandleInput(hud);
         hud.Refresh(this);
     }
 
@@ -215,80 +196,7 @@ public class GameManager : MonoBehaviour
         paused = !paused;
         if (paused) Time.timeScale = 0;
         else Time.timeScale = 1;
-        CursorMode();
-    }
-
-    private void HandleInput()
-    {
-        highlight.SetActive(false);
-        bool click = Input.GetMouseButtonDown(0);
-        bool escape = Input.GetKeyDown(KeyCode.Escape);
-        if (inMenu || ended || paused)
-        {
-            hud.MenuInput(this, click, escape);
-            return;
-        }
-        if (controlling && !hero.activeSelf)
-        {
-            ExitControl();
-            return;
-        }
-        if (escape)
-        {
-            TogglePause();
-            return;
-        }
-        if (controlling)
-        {
-            HandleHeroInput(click);
-            return;
-        }
-        HandlePlacementInput(click);
-    }
-
-    private void HandleHeroInput(bool click)
-    {
-        if (Input.GetKeyDown(KeyCode.R)) ExitControl();
-        else if (click) CursorMode();
-    }
-
-    private void HandlePlacementInput(bool click)
-    {
-        if (Input.GetMouseButtonDown(1))
-        {
-            placement.selected = -1;
-            return;
-        }
-
-        for (int i = 0; i < 4; i++)
-        {
-            KeyCode key = (KeyCode)((int)KeyCode.Alpha1 + i);
-            if (Input.GetKeyDown(key))
-            {
-                SelectCard(i);
-                return;
-            }
-        }
-
-        if (hud.Hit(out int card))
-        {
-            if (click && card >= 0) SelectCard(card);
-            return;
-        }
-        if (selected < 0) return;
-        HandleGridInput(click);
-    }
-
-    private void HandleGridInput(bool click)
-    {
-        Ray ray = cameraFollow.View.ScreenPointToRay(Input.mousePosition);
-        if (!gridCollider.Raycast(ray, out RaycastHit hit, 100)) return;
-        if (!grid.TryGetCell(hit.point, out int x, out int y)) return;
-        highlight.transform.position = grid.GetCellCenter(x, y) + Vector3.up * .016f;
-        if (placement.CanPlace(x, y)) tile.sharedMaterial = desk.green;
-        else tile.sharedMaterial = desk.red;
-        highlight.SetActive(true);
-        if (click) TryPlace(x, y);
+        input.CursorMode();
     }
 
     // Сохраняем публичные методы выбора и установки для существующих вызовов.
@@ -305,9 +213,9 @@ public class GameManager : MonoBehaviour
     public void TryPlace(int x, int y)
     {
         if (!placement.CanPlace(x, y)) return;
-        highlight.SetActive(false);
+        input.highlight.SetActive(false);
         int card = selected;
-        placement.Place(x, y);
+        placement.Place(card, x, y);
         motivation -= price[card];
         placement.CompletePurchase(card);
     }
@@ -319,12 +227,11 @@ public class GameManager : MonoBehaviour
     }
 
     // Управление Перекуром
-
     internal void EnterControl()
     {
         controlling = true;
         cameraFollow.ShowHero(hero.transform);
-        CursorMode();
+        input.CursorMode();
     }
 
     public void ExitControl()
@@ -334,15 +241,7 @@ public class GameManager : MonoBehaviour
         controlling = false;
         placement.selected = -1;
         cameraFollow.FollowTarget(null);
-        CursorMode();
+        input.CursorMode();
         cameraFollow.FrameGrid(overviewPitch);
-    }
-
-    private void CursorMode()
-    {
-        bool locked = controlling && !paused;
-        if (locked) Cursor.lockState = CursorLockMode.Locked;
-        else Cursor.lockState = CursorLockMode.None;
-        Cursor.visible = !locked;
     }
 }
