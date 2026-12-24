@@ -8,13 +8,17 @@ public class HeroCombat : MonoBehaviour
     void Update()
     {
         if (Time.timeScale > 0 && Cursor.lockState == CursorLockMode.Locked &&
-            Input.GetMouseButtonDown(0)) Attack();
+            Input.GetMouseButtonDown(0))
+            Attack();
     }
     public void Attack()
     {
         if (Time.time < ready || Time.timeScale == 0) return;
+
         var target = GetComponent<UnitHealth>().Nearest(reach, false);
+        
         if (!target) return;
+        
         ready = Time.time + interval;
         target.TakeDamage(damage);
     }
