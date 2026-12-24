@@ -799,6 +799,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1140869810}
   - component: {fileID: 1140869809}
+  - component: {fileID: 1140869812}
   m_Layer: 0
   m_Name: GameManager
   m_TagString: Untagged
@@ -975,6 +976,18 @@ MonoBehaviour:
   - {fileID: 271122215126027116, guid: 41c41fbd3863f3743b20e7e2d36d5da3, type: 3}
   - {fileID: 6728476914440152663, guid: e6a68ee7548a9884fada1653d0de8793, type: 3}
   - {fileID: 2279898477905924759, guid: 4e540095294a57848bd5c8e21af5c841, type: 3}
+--- !u!114 &1140869812
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1140869808}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ba3dbf4fbd7a4443824372749674759c, type: 3}
+  m_Name: ""
+  m_EditorClassIdentifier: Assembly-CSharp::WaveManager
 --- !u!4 &1140869810
 Transform:
   m_ObjectHideFlags: 0

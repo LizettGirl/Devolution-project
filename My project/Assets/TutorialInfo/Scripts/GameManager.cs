@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -56,7 +55,6 @@ public class GameManager : MonoBehaviour
     }
 
     public Wave[] waves { get { return levels[level].waves; } }
-    SpawnPoint[] current { get { return waves[wave].enemies; } }
     public static readonly string[] unitNames = { "Кофе", "Степлер", "Обед", "Перекур" };
     [Header("Кофе, Степлер, Обед, Перекур")]
     [Min(0)] public int[] price = { 50, 75, 50, 100 };
@@ -67,20 +65,20 @@ public class GameManager : MonoBehaviour
     public readonly float[] ready = new float[4];
     [Min(1)] public int[] hp = { 30, 50, 200, 30 };
     GameObject[,] cells;
-    readonly List<GameObject> enemies = new List<GameObject>();
+    private WaveManager waveManager;
     public int motivation { get; private set; } = 150;
     public int integrity { get; private set; } = 3;
-    public int wave { get; private set; }
+    public int wave { get { return waveManager.wave; } }
     public int selected { get; private set; } = -1;
     public bool controlling { get; private set; }
     public bool paused { get; private set; }
     public bool ended { get; private set; }
-    public float nextSpawn { get; private set; }
-    public int remaining { get { return enemies.Count + current.Length - index; } }
-    public bool Waiting { get { return index == 0 && nextSpawn > Time.time; } }
-    int index;
+    public float nextSpawn { get { return waveManager.nextSpawn; } }
+    public int remaining { get { return waveManager.remaining; } }
+    public bool Waiting { get { return waveManager.Waiting; } }
+
     DeploymentHud hud;
-    OfficeDesk desk;
+    internal OfficeDesk desk { get; private set; }
     GameObject highlight;
     Renderer tile;
     [Header("Модели союзников, затем Отчёт, Долги, Дедлайн и ПК")]
@@ -94,6 +92,7 @@ public class GameManager : MonoBehaviour
     private void Awake()
     {
         Time.timeScale = 1;
+        waveManager = GetComponent<WaveManager>();
         PrepareObjects();
         PrepareGrid();
         cameraFollow.PrepareCamera(grid);
@@ -161,7 +160,7 @@ public class GameManager : MonoBehaviour
         if (levels[number].waves.Length == 0) return;
         inMenu = false;
         level = number;
-        BeginWave(preparation);
+        waveManager.StartLevel(this);
     }
 
     public void Replay()
@@ -183,58 +182,7 @@ public class GameManager : MonoBehaviour
     {
         if (inMenu || ended || paused) return;
 
-        RemoveInactiveEnemies();
-        if (index < current.Length) SpawnWhenReady();
-        else if (enemies.Count == 0) CompleteWave();
-    }
-
-    private void RemoveInactiveEnemies()
-    {
-        // Идём с конца, чтобы после удаления не пропустить соседний элемент.
-        for (int i = enemies.Count - 1; i >= 0; i--)
-        {
-            if (!enemies[i] || !enemies[i].activeSelf) enemies.RemoveAt(i);
-        }
-    }
-
-    private void SpawnWhenReady()
-    {
-        if (Time.time < nextSpawn) return;
-
-        SpawnPoint point = current[index];
-        index++;
-        // В Inspector номера линий начинаются с 1, в массиве с 0.
-        Spawn(point.lane - 1, point.kind);
-        if (index < current.Length) nextSpawn = Time.time + current[index].delay;
-    }
-
-    private void CompleteWave()
-    {
-        if (wave + 1 == waves.Length) Finish();
-        else
-        {
-            wave++;
-            BeginWave(intermission);
-        }
-    }
-
-    private void BeginWave(float wait)
-    {
-        index = 0;
-        nextSpawn = Time.time + wait;
-        if (current.Length > 0) nextSpawn += current[0].delay;
-    }
-
-    private void Spawn(int lane, EnemyAI.Kind kind)
-    {
-        Vector3 position = grid.GetCellCenter(grid.columns, lane) + Vector3.up * .29f;
-        GameObject spawnedEnemy = Instantiate(enemy, position, Quaternion.identity);
-        spawnedEnemy.name = kind.ToString();
-        desk.Model(spawnedEnemy, 4 + (int)kind);
-        // OnEnable использует характеристики, которые задаёт Setup.
-        spawnedEnemy.GetComponent<EnemyAI>().Setup(this, kind, lane);
-        enemies.Add(spawnedEnemy);
-        spawnedEnemy.SetActive(true);
+        if (waveManager.UpdateWaves()) Finish();
     }
 
     // Победа и поражение
@@ -363,15 +311,7 @@ public class GameManager : MonoBehaviour
         // После смерти объект отключается и клетка сразу свободна.
         if (cells[x, y] && cells[x, y].activeSelf) return false;
         Vector3 center = grid.GetCellCenter(x, y);
-        foreach (GameObject foe in enemies)
-        {
-            if (!foe || !foe.activeSelf) continue;
-            if (foe.GetComponent<UnitHealth>().Lane != y) continue;
-
-            float distance = Mathf.Abs(foe.transform.position.x - center.x);
-            if (distance < .55f) return false;
-        }
-        return true;
+        return !waveManager.EnemyAt(center.x, y);
     }
 
     // Размещение союзников
