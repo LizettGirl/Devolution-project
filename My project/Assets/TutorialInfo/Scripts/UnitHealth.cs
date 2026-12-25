@@ -4,7 +4,7 @@ using System.Collections.Generic;
 /// <summary>Хранит здоровье, сторону и линию юнита. Общий список активных компонентов нужен для поиска целей и ограничения движения.</summary>
 public class UnitHealth : MonoBehaviour
 {
-    static readonly List<UnitHealth> field = new();
+    static readonly List<UnitHealth> field = new List<UnitHealth>();
     public int maxHealth = 50;
     public int HP { get; private set; }
     public int Lane { get; private set; }
@@ -16,13 +16,25 @@ public class UnitHealth : MonoBehaviour
     /// <remarks>Вызывать до активации копии. Границы не проверяются. Повторный вызов полностью восстановит здоровье до указанного значения. При включении OnEnable добавляет объект в общий список.</remarks>
     public void Setup(int hp, int lane, bool enemy = false)
     {
-        HP = maxHealth = hp;
+        maxHealth = hp;
+        HP = maxHealth;
         Lane = lane;
         IsEnemy = enemy;
-        if (TryGetComponent(out HitFeedback flash)) flash.hitColor = Color.white;
+        if (TryGetComponent(out HitFeedback flash))
+        {
+            flash.hitColor = Color.white;
+        }
     }
-    void OnEnable() { HP = maxHealth; field.Add(this); }
-    void OnDisable() => field.Remove(this);
+
+    private void OnEnable()
+    {
+        HP = maxHealth;
+        field.Add(this);
+    }
+    private void OnDisable()
+    {
+        field.Remove(this);
+    }
 
     /// <summary>Ищет ближайшего живого противника своей линии.</summary>
     /// <param name="reach">Максимальное расстояние по X, включая границу.</param>
@@ -32,17 +44,36 @@ public class UnitHealth : MonoBehaviour
     public UnitHealth Nearest(float reach, bool forwardOnly)
     {
         UnitHealth best = null;
-        foreach (var other in field)
+        foreach (UnitHealth other in field)
         {
-            if (other.IsEnemy == IsEnemy || other.Lane != Lane || other.HP <= 0) continue;
+            if (other.IsEnemy == IsEnemy || other.Lane != Lane || other.HP <= 0)
+            {
+                continue;
+            }
             float dx = other.transform.position.x - transform.position.x;
-            if (forwardOnly && (IsEnemy ? dx > 0 : dx < 0)) continue;
-            if (Mathf.Abs(dx) > reach) continue;
-            reach = Mathf.Abs(dx);
+            if (forwardOnly)
+            {
+                // Враги идут влево, защитники смотрят вправо.
+                if (IsEnemy && dx > 0)
+                {
+                    continue;
+                }
+                if (!IsEnemy && dx < 0)
+                {
+                    continue;
+                }
+            }
+            float distance = Mathf.Abs(dx);
+            if (distance > reach)
+            {
+                continue;
+            }
+            reach = distance;
             best = other;
         }
         return best;
     }
+
     // Проверяем весь путь за кадр, чтобы не перескочить через врага.
     /// <summary>Вычисляет допустимую координату X с зазором 0,55 до противника.</summary>
     /// <param name="destination">Желаемая мировая координата X, а не длина шага.</param>
@@ -53,11 +84,18 @@ public class UnitHealth : MonoBehaviour
         float x = transform.position.x;
         float direction = Mathf.Sign(destination - x);
         float step = Mathf.Abs(destination - x);
-        foreach (var other in field)
+        foreach (UnitHealth other in field)
         {
-            if (other.IsEnemy == IsEnemy || other.Lane != Lane) continue;
+            if (other.IsEnemy == IsEnemy || other.Lane != Lane)
+            {
+                continue;
+            }
             float distance = (other.transform.position.x - x) * direction;
-            if (distance >= 0) step = Mathf.Min(step, Mathf.Max(0, distance - .55f));
+            if (distance >= 0)
+            {
+                float freeSpace = Mathf.Max(0, distance - .55f);
+                step = Mathf.Min(step, freeSpace);
+            }
         }
         return x + direction * step;
     }
@@ -67,17 +105,29 @@ public class UnitHealth : MonoBehaviour
     /// <remarks>Игнорирует неположительный урон и цель с нулевым HP. При гибели врага нужны EnemyAI и его match для выплаты. Отключает погибшего, уничтожает объекты без тега Hero. При прорыве этот метод не вызывают.</remarks>
     public void TakeDamage(int amount)
     {
-        if (HP <= 0 || amount <= 0) return;
+        if (HP <= 0 || amount <= 0)
+        {
+            return;
+        }
         HP = Mathf.Max(0, HP - amount);
-        if (TryGetComponent(out HitFeedback flash)) flash.PlayHit();
-        if (HP > 0) return;
+        if (TryGetComponent(out HitFeedback flash))
+        {
+            flash.PlayHit();
+        }
+        if (HP > 0)
+        {
+            return;
+        }
         // При прорыве враг исчезает без урона и награды.
         if (IsEnemy)
         {
-            var enemy = GetComponent<EnemyAI>();
+            EnemyAI enemy = GetComponent<EnemyAI>();
             enemy.match.AddIncome(enemy.reward);
         }
         gameObject.SetActive(false);
-        if (!CompareTag("Hero")) Destroy(gameObject);
+        if (!CompareTag("Hero"))
+        {
+            Destroy(gameObject);
+        }
     }
 }

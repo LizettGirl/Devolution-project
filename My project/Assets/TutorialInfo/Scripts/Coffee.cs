@@ -1,16 +1,26 @@
 using UnityEngine;
+
 public class Coffee : MonoBehaviour
 {
     public GameManager match;
-    double next;
-    void OnEnable() => next = Time.timeAsDouble + match.coffeeInterval;
-    void Update()
+    private double nextIncomeTime;
+
+    private void OnEnable()
     {
-        if (Time.timeScale == 0) return;
-        while (Time.timeAsDouble >= next)
+        nextIncomeTime = Time.timeAsDouble + match.coffeeInterval;
+    }
+
+    private void Update()
+    {
+        if (Time.timeScale == 0)
+        {
+            return;
+        }
+        // Если кадр задержался, начисляем доход за каждый прошедший интервал.
+        while (Time.timeAsDouble >= nextIncomeTime)
         {
             match.AddIncome(match.coffeeIncome);
-            next += Mathf.Max(.1f, match.coffeeInterval);
+            nextIncomeTime += Mathf.Max(.1f, match.coffeeInterval);
         }
     }
 }

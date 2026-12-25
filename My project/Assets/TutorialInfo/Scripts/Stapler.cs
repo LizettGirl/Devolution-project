@@ -1,4 +1,5 @@
 using UnityEngine;
+
 public class Stapler : MonoBehaviour
 {
     public GameObject projectilePrefab;
@@ -6,18 +7,43 @@ public class Stapler : MonoBehaviour
     [Min(.1f)] public float interval = 1;
     float ready;
     UnitHealth self;
-    void OnEnable() => self = GetComponent<UnitHealth>();
-    void Update()
+
+    private void Awake()
     {
-        if (Time.timeScale == 0 || Time.time < ready) return;
-        var target = self.Nearest(float.PositiveInfinity, true);
-        if (!target) return;
+        self = GetComponent<UnitHealth>();
+    }
+    private void Update()
+    {
+        if (Time.timeScale == 0 || Time.time < ready)
+        {
+            return;
+        }
+        UnitHealth target = self.Nearest(float.PositiveInfinity, true);
+        if (!target)
+        {
+            return;
+        }
         ready = Time.time + interval;
-        var ball = projectilePrefab ? Instantiate(projectilePrefab) : GameObject.CreatePrimitive(PrimitiveType.Cube);
-        ball.transform.position = transform.position + Vector3.up * .25f;
-        ball.transform.localScale = new Vector3(.06f,.055f,.19f);
-        if (ball.TryGetComponent(out Collider col)) col.enabled = false;
-        if (!ball.TryGetComponent(out StapleProjectile shot)) shot = ball.AddComponent<StapleProjectile>();
+        GameObject projectile;
+        if (projectilePrefab)
+        {
+            projectile = Instantiate(projectilePrefab);
+        }
+        else
+        {
+            // В SampleScene отдельная модель скобы не назначена.
+            projectile = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        }
+        projectile.transform.position = transform.position + Vector3.up * .25f;
+        projectile.transform.localScale = new Vector3(.06f, .055f, .19f);
+        if (projectile.TryGetComponent(out Collider col))
+        {
+            col.enabled = false;
+        }
+        if (!projectile.TryGetComponent(out StapleProjectile shot))
+        {
+            shot = projectile.AddComponent<StapleProjectile>();
+        }
         shot.SetTarget(target, damage);
     }
 }
