@@ -8,3 +8,7 @@
 [Uu]ser[Ss]ettings/
 .vs/
 .gradle/
+.vscode/
+*.csproj
+*.sln
+*.slnx
